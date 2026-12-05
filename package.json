@@ -15,31 +15,31 @@
     "dev": "node build.mjs"
   },
   "dependencies": {
-    "@alpinejs/anchor": "^3.17.5",
-    "@alpinejs/collapse": "^3.17.5",
-    "@alpinejs/focus": "^3.17.5",
-    "@alpinejs/intersect": "^3.17.5",
-    "@alpinejs/mask": "^3.17.5",
-    "@alpinejs/morph": "^3.17.5",
-    "@alpinejs/persist": "^3.17.5",
-    "@alpinejs/resize": "^3.17.5",
-    "@alpinejs/sort": "^3.17.5",
+    "@alpinejs/anchor": "^3.17.6",
+    "@alpinejs/collapse": "^3.17.6",
+    "@alpinejs/focus": "^3.17.6",
+    "@alpinejs/intersect": "^3.17.6",
+    "@alpinejs/mask": "^3.17.6",
+    "@alpinejs/morph": "^3.17.6",
+    "@alpinejs/persist": "^3.17.6",
+    "@alpinejs/resize": "^3.17.6",
+    "@alpinejs/sort": "^3.17.6",
     "@floating-ui/dom": "^1.8.0",
     "@imacrayon/alpine-ajax": "^0.12.7",
     "@ryangjchandler/alpine-clipboard": "^2.3.0",
-    "alpinejs": "^3.17.5",
-    "focus-trap": "^8.2.4",
-    "tabbable": "^6.5.1"
+    "alpinejs": "^3.17.6",
+    "focus-trap": "^8.2.6",
+    "tabbable": "^6.5.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/alpinejs": "^3.17.0",
     "esbuild": "^0.28.2",
-    "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.5.7",
-    "globals": "^17.14.0",
+    "globals": "^17.15.0",
     "lightningcss-cli": "^1.33.0",
-    "prettier": "^3.9.10"
+    "prettier": "^3.10.2"
   }
 }

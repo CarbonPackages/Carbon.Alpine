@@ -1,4 +1,4 @@
-// node_modules/.pnpm/tabbable@6.5.1/node_modules/tabbable/dist/index.esm.js
+// node_modules/.pnpm/tabbable@6.5.2/node_modules/tabbable/dist/index.esm.js
 var candidateSelectors = [
     "input:not([inert]):not([inert] *)",
     "select:not([inert]):not([inert] *)",
@@ -186,32 +186,6 @@ var isRadio = function isRadio2(node) {
 var isNonTabbableRadio = function isNonTabbableRadio2(node) {
     return isRadio(node) && !isTabbableRadio(node);
 };
-var isNodeAttached = function isNodeAttached2(node) {
-    var _nodeRoot;
-    var nodeRoot = node && getRootNode(node);
-    var nodeRootHost = (_nodeRoot = nodeRoot) == null ? void 0 : _nodeRoot.host;
-    var attached = false;
-    if (nodeRoot && nodeRoot !== node) {
-        var _nodeRootHost, _node$ownerDocument;
-        attached = !!(
-            ((_nodeRootHost = nodeRootHost) != null &&
-                (_nodeRootHost = _nodeRootHost.ownerDocument) != null &&
-                _nodeRootHost.contains(nodeRootHost)) ||
-            (node != null && (_node$ownerDocument = node.ownerDocument) != null && _node$ownerDocument.contains(node))
-        );
-        while (!attached && nodeRootHost) {
-            var _nodeRoot2, _nodeRootHost2;
-            nodeRoot = getRootNode(nodeRootHost);
-            nodeRootHost = (_nodeRoot2 = nodeRoot) == null ? void 0 : _nodeRoot2.host;
-            attached = !!(
-                (_nodeRootHost2 = nodeRootHost) != null &&
-                (_nodeRootHost2 = _nodeRootHost2.ownerDocument) != null &&
-                _nodeRootHost2.contains(nodeRootHost)
-            );
-        }
-    }
-    return attached;
-};
 var isZeroArea = function isZeroArea2(node) {
     var _node$getBoundingClie = node.getBoundingClientRect(),
         width = _node$getBoundingClie.width,
@@ -273,7 +247,7 @@ var isHidden = function isHidden2(node, _ref) {
             }
             node = originalNode;
         }
-        if (isNodeAttached(node)) {
+        if (node.isConnected) {
             return !node.getClientRects().length;
         }
         if (displayCheck !== "legacy-full") {
@@ -416,7 +390,7 @@ var isFocusable = function isFocusable2(node, options) {
     return isNodeMatchingSelectorFocusable(options, node);
 };
 
-// node_modules/.pnpm/focus-trap@8.2.4/node_modules/focus-trap/dist/focus-trap.esm.js
+// node_modules/.pnpm/focus-trap@8.2.6/node_modules/focus-trap/dist/focus-trap.esm.js
 function _arrayLikeToArray(r, a) {
     (null == a || a > r.length) && (a = r.length);
     for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e];
@@ -556,6 +530,16 @@ function _unsupportedIterableToArray(r, a) {
         );
     }
 }
+var documentInteractions = /* @__PURE__ */ new WeakMap();
+var pendingIsolation = /* @__PURE__ */ new WeakMap();
+var releasePendingIsolation = function releasePendingIsolation2(activation) {
+    var previous = activation === null || activation === void 0 ? void 0 : activation.preexistingTrap;
+    if (!previous) return;
+    var count = pendingIsolation.get(previous);
+    if (count === 1) pendingIsolation["delete"](previous);
+    else pendingIsolation.set(previous, count - 1);
+    activation.preexistingTrap = void 0;
+};
 var activeFocusTraps = {
     // Returns the trap from the top of the stack.
     getActiveTrap: function getActiveTrap(trapStack) {
@@ -684,6 +668,9 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
         // references to nodes that were inert or aria-hidden before the trap was activated.
         /** @type {Set<HTMLElement>} */
         alreadySilent: /* @__PURE__ */ new Set(),
+        subtreeIsolated: false,
+        // Tracks the current activation and any prior trap whose isolation it suspended.
+        activation: void 0,
         nodeFocusedBeforeActivation: null,
         mostRecentlyFocusedNode: null,
         active: false,
@@ -692,6 +679,9 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
         // timer ID for when delayInitialFocus is true and initial focus in this trap
         //  has been delayed during activation
         delayInitialFocusTimer: void 0,
+        // unique token for the unpause in progress, if any, so a cancelled unpause (e.g. the trap
+        //  was deactivated or paused again before it finished) doesn't finish later
+        unpausing: void 0,
         // the most recent KeyboardEvent for the configured nav key (typically [SHIFT+]TAB), if any
         recentNavEvent: void 0,
     };
@@ -1116,6 +1106,9 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             return;
         }
         activeFocusTraps.activateTrap(trapStack, trap);
+        if (state.paused) {
+            return;
+        }
         var promise;
         if (config.delayInitialFocus) {
             promise = new Promise(function (resolve) {
@@ -1126,6 +1119,9 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             });
         } else {
             _tryFocus(getInitialFocusNode());
+            if (!state.active || state.paused) {
+                return;
+            }
         }
         doc.addEventListener("focusin", checkFocusIn, true);
         doc.addEventListener("mousedown", checkPointerDown, {
@@ -1262,6 +1258,9 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             if (state.active) {
                 return this;
             }
+            var activation = {};
+            state.activation = activation;
+            documentInteractions.set(doc, {});
             var onActivate = getOption(activateOptions, "onActivate");
             var onPostActivate = getOption(activateOptions, "onPostActivate");
             var checkCanFocusTrap = getOption(activateOptions, "checkCanFocusTrap");
@@ -1273,6 +1272,8 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                     _preexistingTrap$_set === void 0 ||
                     _preexistingTrap$_set.call(preexistingTrap, false);
                 revertState = true;
+                activation.preexistingTrap = preexistingTrap;
+                pendingIsolation.set(preexistingTrap, (pendingIsolation.get(preexistingTrap) || 0) + 1);
             }
             try {
                 if (!checkCanFocusTrap) {
@@ -1287,11 +1288,19 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                         trap,
                     });
                 var finishActivation = function finishActivation2() {
+                    if (!state.active || state.activation !== activation) {
+                        return;
+                    }
                     if (checkCanFocusTrap) {
                         updateTabbableNodes();
                     }
                     var afterListeners = function afterListeners2() {
-                        trap._setSubtreeIsolation(true);
+                        if (!state.active || state.activation !== activation) {
+                            return;
+                        }
+                        if (!state.paused) {
+                            trap._setSubtreeIsolation(true);
+                        }
                         updateObservedNodes();
                         onPostActivate === null ||
                             onPostActivate === void 0 ||
@@ -1299,6 +1308,7 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                                 trap,
                             });
                     };
+                    releasePendingIsolation(activation);
                     var listenersPromise = addListeners();
                     if (listenersPromise) {
                         listenersPromise.then(afterListeners);
@@ -1312,7 +1322,12 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                 }
                 finishActivation();
             } catch (error) {
-                if (preexistingTrap === activeFocusTraps.getActiveTrap(trapStack) && revertState) {
+                releasePendingIsolation(activation);
+                if (
+                    preexistingTrap === activeFocusTraps.getActiveTrap(trapStack) &&
+                    revertState &&
+                    !pendingIsolation.has(preexistingTrap)
+                ) {
                     var _preexistingTrap$_set2;
                     (_preexistingTrap$_set2 = preexistingTrap._setSubtreeIsolation) === null ||
                         _preexistingTrap$_set2 === void 0 ||
@@ -1323,6 +1338,7 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             return this;
         },
         deactivate: function deactivate(deactivateOptions) {
+            var _state$activation;
             if (!state.active) {
                 return this;
             }
@@ -1336,6 +1352,7 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             );
             clearTimeout(state.delayInitialFocusTimer);
             state.delayInitialFocusTimer = void 0;
+            state.unpausing = void 0;
             if (!state.paused) {
                 trap._setSubtreeIsolation(false);
             }
@@ -1344,7 +1361,28 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             state.active = false;
             state.paused = false;
             updateObservedNodes();
+            var activation = state.activation;
+            var interaction = {};
+            documentInteractions.set(doc, interaction);
             activeFocusTraps.deactivateTrap(trapStack, trap);
+            var preexistingTrap =
+                (_state$activation = state.activation) === null || _state$activation === void 0
+                    ? void 0
+                    : _state$activation.preexistingTrap;
+            releasePendingIsolation(state.activation);
+            if (
+                !pendingIsolation.has(preexistingTrap) &&
+                preexistingTrap === activeFocusTraps.getActiveTrap(trapStack) &&
+                preexistingTrap !== null &&
+                preexistingTrap !== void 0 &&
+                preexistingTrap.active &&
+                !preexistingTrap.paused
+            ) {
+                var _preexistingTrap$_set3;
+                (_preexistingTrap$_set3 = preexistingTrap._setSubtreeIsolation) === null ||
+                    _preexistingTrap$_set3 === void 0 ||
+                    _preexistingTrap$_set3.call(preexistingTrap, true);
+            }
             var onDeactivate = getOption(options, "onDeactivate");
             var onPostDeactivate = getOption(options, "onPostDeactivate");
             var checkCanReturnFocus = getOption(options, "checkCanReturnFocus");
@@ -1356,8 +1394,11 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                     trap,
                 });
             var completeDeactivation = function completeDeactivation2() {
-                if (returnFocus) {
-                    _tryFocus(getReturnFocusNode(state.nodeFocusedBeforeActivation));
+                if (returnFocus && state.activation === activation && documentInteractions.get(doc) === interaction) {
+                    var returnNode = getReturnFocusNode(state.nodeFocusedBeforeActivation);
+                    if (state.activation === activation && documentInteractions.get(doc) === interaction) {
+                        _tryFocus(returnNode);
+                    }
                 }
                 onPostDeactivate === null ||
                     onPostDeactivate === void 0 ||
@@ -1396,6 +1437,9 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
             state.manuallyPaused = false;
             if (trapStack[trapStack.length - 1] !== this) {
                 return this;
+            }
+            if (state.paused) {
+                documentInteractions.set(doc, {});
             }
             return this._setPausedState(false, unpauseOptions);
         },
@@ -1437,6 +1481,7 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                         onPause({
                             trap,
                         });
+                    state.unpausing = void 0;
                     removeListeners();
                     trap._setSubtreeIsolation(false);
                     updateObservedNodes();
@@ -1448,15 +1493,28 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
                 } else {
                     var onUnpause = getOption(options, "onUnpause");
                     var onPostUnpause = getOption(options, "onPostUnpause");
+                    var unpausing = {};
+                    state.unpausing = unpausing;
                     onUnpause === null ||
                         onUnpause === void 0 ||
                         onUnpause({
                             trap,
                         });
+                    if (state.unpausing !== unpausing) {
+                        return this;
+                    }
                     var finishUnpause = function finishUnpause2() {
+                        if (!state.active || state.paused) {
+                            return;
+                        }
                         updateTabbableNodes();
                         var afterListeners = function afterListeners2() {
-                            trap._setSubtreeIsolation(true);
+                            if (state.unpausing !== unpausing) {
+                                return;
+                            }
+                            if (!pendingIsolation.has(trap)) {
+                                trap._setSubtreeIsolation(true);
+                            }
                             updateObservedNodes();
                             onPostUnpause === null ||
                                 onPostUnpause === void 0 ||
@@ -1479,6 +1537,10 @@ var createFocusTrap = function createFocusTrap2(elements, userOptions) {
         _setSubtreeIsolation: {
             value: function value(isEnabled) {
                 if (config.isolateSubtrees) {
+                    if (state.subtreeIsolated === isEnabled) {
+                        return;
+                    }
+                    state.subtreeIsolated = isEnabled;
                     state.adjacentElements.forEach(function (el) {
                         var _el$getAttribute;
                         if (isEnabled) {
