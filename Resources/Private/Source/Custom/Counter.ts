@@ -1,16 +1,29 @@
 import type { Alpine as AlpineType, ElementWithXAttributes } from "alpinejs";
 
+function getModifierValue(modifiers: string[], modifier: string, defaultValue: any) {
+    const index = modifiers.indexOf(modifier);
+    return index !== -1 ? modifiers[index + 1] : defaultValue;
+}
+
+
 export default function (Alpine: AlpineType) {
     Alpine.directive("counter", (el: ElementWithXAttributes, { expression, modifiers }, { evaluate }) => {
         expression = evaluate(expression);
-        let duration = 0;
-        const modifierValue = modifiers[1];
-        if (modifiers[0] == "duration" && modifierValue) {
-            if (modifierValue.endsWith("ms")) {
-                duration = parseInt(modifierValue);
-            } else if (modifierValue.endsWith("s")) {
-                duration = parseInt(modifierValue) * 1000;
+        let duration = getModifierValue(modifiers, "duration", 0);
+        if (duration) {
+            if (duration.endsWith("ms")) {
+                duration = parseInt(duration);
+            } else if (duration.endsWith("s")) {
+                duration = parseInt(duration) * 1000;
             }
+        }
+        let separator = getModifierValue(modifiers, "separator", "");
+        if (separator === "comma") {
+            separator = ",";
+        } else if (separator === "point") {
+            separator = ".";
+        } else if (separator === "apostrophe") {
+            separator = "'";
         }
 
         Alpine.bind(el, {
@@ -60,7 +73,7 @@ export default function (Alpine: AlpineType) {
                 }, frameDuration);
             },
             "x-text"() {
-                return formatThousands((this as any).current);
+                return formatThousands((this as any).current, separator);
             },
         });
     });
@@ -85,8 +98,8 @@ function rafInterval(callback: Function, delay: number) {
     };
 }
 
-function formatThousands(number: number) {
-    return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+function formatThousands(number: number, separator: string) {
+    return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
 
 // An ease-out function that slows the count as it progresses
