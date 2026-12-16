@@ -5,7 +5,6 @@ function getModifierValue(modifiers: string[], modifier: string, defaultValue: a
     return index !== -1 ? modifiers[index + 1] : defaultValue;
 }
 
-
 export default function (Alpine: AlpineType) {
     Alpine.directive("counter", (el: ElementWithXAttributes, { expression, modifiers }, { evaluate }) => {
         expression = evaluate(expression);

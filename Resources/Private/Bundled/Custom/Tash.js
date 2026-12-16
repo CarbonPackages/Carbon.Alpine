@@ -1,6 +1,6 @@
 // Resources/Private/Source/Custom/Tash.ts
 function Tash_default(Alpine) {
-    Alpine.directive("tash", (el, { modifiers, expression }, { evaluate, effect }) => {
+    Alpine.directive("tash", (el, { expression }, { evaluate, effect }) => {
         const expressionFinder = (expression2) => new RegExp(`{${expression2}}`, "g");
         const expressionArray = expression.split(",").map((expressionItem) => expressionItem.trim());
         const htmlReference = document.createElement("template");

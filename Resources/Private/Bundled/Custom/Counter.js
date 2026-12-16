@@ -1,15 +1,26 @@
 // Resources/Private/Source/Custom/Counter.ts
+function getModifierValue(modifiers, modifier, defaultValue) {
+    const index = modifiers.indexOf(modifier);
+    return index !== -1 ? modifiers[index + 1] : defaultValue;
+}
 function Counter_default(Alpine) {
     Alpine.directive("counter", (el, { expression, modifiers }, { evaluate }) => {
         expression = evaluate(expression);
-        let duration = 0;
-        const modifierValue = modifiers[1];
-        if (modifiers[0] == "duration" && modifierValue) {
-            if (modifierValue.endsWith("ms")) {
-                duration = parseInt(modifierValue);
-            } else if (modifierValue.endsWith("s")) {
-                duration = parseInt(modifierValue) * 1e3;
+        let duration = getModifierValue(modifiers, "duration", 0);
+        if (duration) {
+            if (duration.endsWith("ms")) {
+                duration = parseInt(duration);
+            } else if (duration.endsWith("s")) {
+                duration = parseInt(duration) * 1e3;
             }
+        }
+        let separator = getModifierValue(modifiers, "separator", "");
+        if (separator === "comma") {
+            separator = ",";
+        } else if (separator === "point") {
+            separator = ".";
+        } else if (separator === "apostrophe") {
+            separator = "'";
         }
         Alpine.bind(el, {
             "x-data"() {
@@ -45,7 +56,7 @@ function Counter_default(Alpine) {
                 }, frameDuration);
             },
             "x-text"() {
-                return formatThousands(this.current);
+                return formatThousands(this.current, separator);
             },
         });
     });
@@ -65,8 +76,8 @@ function rafInterval(callback, delay) {
         clear: () => (stop = true),
     };
 }
-function formatThousands(number) {
-    return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
+function formatThousands(number, separator) {
+    return number.toString().replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
 function ease(x) {
     return x === 1 ? 1 : 1 - Math.pow(2, -10 * x);

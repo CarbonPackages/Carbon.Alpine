@@ -1,4 +1,4 @@
-// node_modules/.pnpm/tabbable@6.5.2/node_modules/tabbable/dist/index.esm.js
+// node_modules/.pnpm/tabbable@6.5.3/node_modules/tabbable/dist/index.esm.js
 var candidateSelectors = [
     "input:not([inert]):not([inert] *)",
     "select:not([inert]):not([inert] *)",
@@ -9,7 +9,12 @@ var candidateSelectors = [
     "[tabindex]:not(slot):not([inert]):not([inert] *)",
     "audio[controls]:not([inert]):not([inert] *)",
     "video[controls]:not([inert]):not([inert] *)",
-    '[contenteditable]:not([contenteditable="false"]):not([inert]):not([inert] *)',
+    // 🔺 CAREFUL: only the valid editable states make an element focusable on its own;
+    //  an invalid value (e.g. 'bogus', 'inherit') means the element inherits its parent's
+    //  state and isn't an editing host. Keep these in sync with `isContentEditable()`.
+    '[contenteditable=""]:not([inert]):not([inert] *)',
+    '[contenteditable="true" i]:not([inert]):not([inert] *)',
+    '[contenteditable="plaintext-only" i]:not([inert]):not([inert] *)',
     "details>summary:first-of-type:not([inert]):not([inert] *)",
     "details:not([inert]):not([inert] *)",
 ];
@@ -30,8 +35,7 @@ var _isInert = function isInert(node, lookUp) {
     if (lookUp === void 0) {
         lookUp = true;
     }
-    var inertAtt = node == null || node.getAttribute == null ? void 0 : node.getAttribute("inert");
-    var inert = inertAtt === "" || inertAtt === "true";
+    var inert = !!(node != null && node.hasAttribute != null && node.hasAttribute("inert"));
     var result =
         inert ||
         (lookUp &&
@@ -39,6 +43,30 @@ var _isInert = function isInert(node, lookUp) {
             // lookup upward, in case it is not defined.
             (typeof node.closest === "function" ? node.closest("[inert]") : _isInert(node.parentNode)));
     return result;
+};
+var isActiveModalDialog = function isActiveModalDialog2(node) {
+    if (node.tagName !== "DIALOG" || !node.open) {
+        return false;
+    }
+    try {
+        return matches.call(node, ":modal");
+    } catch (err) {
+        return false;
+    }
+};
+var isInInertFlatTree = function isInInertFlatTree2(node) {
+    var current = node;
+    while (current) {
+        if (_isInert(current, false)) {
+            return true;
+        }
+        if (isActiveModalDialog(current)) {
+            return false;
+        }
+        var next = current.assignedSlot || current.parentNode;
+        current = (next == null ? void 0 : next.nodeType) === 11 && next.host ? next.host : next;
+    }
+    return false;
 };
 var isContentEditable = function isContentEditable2(node) {
     var _node$getAttribute;
@@ -371,7 +399,7 @@ var isTabbable = function isTabbable2(node, options) {
     if (!node) {
         throw new Error("No node provided");
     }
-    if (matches.call(node, candidateSelector) === false) {
+    if (matches.call(node, candidateSelector) === false || isInInertFlatTree(node)) {
         return false;
     }
     return isNodeMatchingSelectorTabbable(options, node);
@@ -384,7 +412,7 @@ var isFocusable = function isFocusable2(node, options) {
     if (!node) {
         throw new Error("No node provided");
     }
-    if (matches.call(node, focusableCandidateSelector) === false) {
+    if (matches.call(node, focusableCandidateSelector) === false || isInInertFlatTree(node)) {
         return false;
     }
     return isNodeMatchingSelectorFocusable(options, node);
