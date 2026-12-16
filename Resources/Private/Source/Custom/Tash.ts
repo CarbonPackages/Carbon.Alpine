@@ -13,7 +13,7 @@ import type { Alpine as AlpineType } from "alpinejs";
 */
 
 export default function (Alpine: AlpineType) {
-    Alpine.directive("tash", (el, { modifiers, expression }, { evaluate, effect }) => {
+    Alpine.directive("tash", (el, { expression }, { evaluate, effect }) => {
         const expressionFinder = (expression: string) => new RegExp(`{${expression}}`, "g");
         const expressionArray = expression.split(",").map((expressionItem) => expressionItem.trim());
         const htmlReference = document.createElement("template");
